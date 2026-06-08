@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="author" content="Claudio Avalos V.">
+    <meta name="copyright" content="Copyright © 2026 Claudio Avalos V. Todos los derechos reservados.">
+    <title>Panel de Control Operacional de Sondas — Claudio Avalos V.</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <style>
+        :root {
+            --navy: #002d5a;
+            --verde-ok: #28a745;
+            --amarillo-warn: #ffc107;
+            --rojo-alert: #dc3545;
+            --gray-bg: #f4f6f9;
+            --border-color: #e1e4e8;
+        }
+
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--gray-bg); margin: 0; padding: 15px; font-size: 12px; }
+        .container { max-width: 100%; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        
+        header { background: var(--navy); color: white; padding: 12px; border-radius: 8px; margin-bottom: 15px; border-bottom: 4px solid var(--rojo-alert); }
+        h1 { margin: 0; font-size: 20px; }
+
+        /* ==================== OPTIMIZACIÓN DE ESPACIO DE TRABAJO ==================== */
+        
+        /* Contenedor principal de proyectos en DOS columnas para reducir el ancho a la mitad */
+        .proyectos-grid-dinamico { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(48%, 1fr)); 
+            gap: 15px; 
+            margin-top: 10px;
+        }
+        
+        .admin-panel { background: #fafafa; padding: 15px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 15px; }
+        
+        /* Tarjetas Compactas */
+        .project-card { border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; background: #fff; border-left: 5px solid var(--navy); box-shadow: 0 2px 6px rgba(0,0,0,0.02); display: flex; flex-direction: column; justify-content: space-between; }
+        .project-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 2px solid #eee; padding-bottom: 8px; }
+        
+        /* Filas de Sondas Optimizadas Horizontalmente */
+        .sonda-row { background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 6px; padding: 10px; margin-bottom: 8px; position: relative; border-left: 4px solid var(--navy); }
+        .sonda-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        
+        /* Grid interno para alinear Identificador y Semáforo en una sola línea compacta */
+        .sonda-grid { display: grid; grid-template-columns: 1fr 130px; gap: 10px; margin-bottom: 6px; }
+        .input-block { display: flex; flex-direction: column; gap: 3px; }
+        .input-block label { font-size: 10px; font-weight: bold; color: var(--navy); text-transform: uppercase; }
+        
+        input, select, textarea { padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-size: 11px; width: 100%; box-sizing: border-box; font-family: inherit; }
+        
+        /* Reducción de altura en áreas de comentarios para evitar espacios muertos */
+        textarea { resize: vertical; height: 32px; font-size: 11px; }
+
+        /* SECCIÓN DE BOTONES E INTEGRACIÓN */
+        .action-buttons-container { display: grid; grid-template-columns: 2fr 1fr; gap: 15px; margin: 15px 0; }
+        .excel-integration-container { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; background: #f1f5f9; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; }
+        
+        .btn-update { background: var(--verde-ok); color: white; padding: 12px; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 14px; box-shadow: 0 4px 10px rgba(40,167,69,0.2); }
+        .btn-update:hover { background: #218838; }
+        .btn-pdf { background: #475569; color: white; padding: 12px; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 14px; }
+        .btn-pdf:hover { background: #334155; }
+        
+        .btn-excel-export { background: #16a34a; color: white; padding: 8px; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .btn-excel-export:hover { background: #15803d; }
+        
+        .upload-box { display: flex; flex-direction: column; justify-content: center; }
+        .upload-box label { font-weight: bold; color: var(--navy); margin-bottom: 3px; font-size: 11px; }
+
+        /* SECCIÓN 2: CUADROS DE RESUMEN Y REPORTES (INFERIOR) */
+        .summary-wrapper { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+        .summary-card { padding: 12px; border-radius: 8px; background: #fff; border: 1px solid var(--border-color); text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
+        .summary-card h3 { margin: 0 0 4px 0; font-size: 11px; text-transform: uppercase; color: #666; }
+        .summary-value { font-size: 22px; font-weight: bold; color: var(--navy); }
+
+        /* REPORTE DE ESTADOS DIVIDIDO */
+        .report-section-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .report-column { background: #fdfdfd; border: 1px solid var(--border-color); padding: 12px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+        
+        .alert-box { background: #fff; border: 1px solid var(--border-color); padding: 10px; border-radius: 6px; margin-bottom: 8px; border-left: 6px solid var(--rojo-alert); box-shadow: 0 1px 4px rgba(0,0,0,0.04); font-size: 11.5px; }
+        .alert-box.warn { border-left-color: var(--amarillo-warn); }
+        .alert-box.ok { border-left-color: var(--verde-ok); }
+
+        /* BOTONES OPERATIVOS COMPACTOS */
+        .btn-add-project { background: var(--navy); color: white; padding: 8px 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; margin-bottom: 5px; font-size: 12px; }
+        .btn-add-sonda { background: #e2e8f0; color: var(--navy); padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 10px; }
+        .btn-delete { background: var(--rojo-alert); color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 10px; }
+
+        /* SEMÁFOROS VISUALES */
+        .traffic-light { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 2px solid rgba(0,0,0,0.15); margin-right: 5px; vertical-align: middle; }
+        .light-VERDE { background-color: var(--verde-ok); }
+        .light-AMARILLO { background-color: var(--amarillo-warn); }
+        .light-ROJO { background-color: var(--rojo-alert); }
+
+        footer { margin-top: 30px; text-align: right; font-size: 13px; font-weight: bold; color: var(--navy); font-style: italic; border-top: 1px solid #eee; padding-top: 8px; }
+        
+        .pdf-header-print { display: none; background: var(--navy); color: white; padding: 12px; border-radius: 8px; margin-bottom: 15px; border-bottom: 4px solid var(--rojo-alert); }
+
+        @media print {
+            body { background: white; color: black; padding: 0; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .container { box-shadow: none; padding: 0; max-width: 100%; }
+            header, h2:nth-of-type(1), .admin-panel, .action-buttons-container, .excel-integration-container, footer { display: none !important; }
+            .pdf-header-print { display: block !important; background: #002d5a !important; color: white !important; }
+            .summary-card { border: 1px solid #ccc !important; background: #fff !important; page-break-inside: avoid; }
+            .report-column { background: #fff !important; border: 1px solid #ccc !important; }
+            .alert-box { background: #fff !important; border: 1px solid #ccc !important; border-left-width: 6px !important; page-break-inside: avoid; }
+            .alert-box.warn { border-left-color: #ffc107 !important; }
+            .alert-box.ok { border-left-color: #28a745 !important; }
+            @page { size: letter landscape; margin: 10mm; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header><h1>Gestión de Sondas y Proyectos Operacionales</h1></header>
+
+    <h2>1. Ingreso y Edición de Proyectos / Sondas</h2>
+    <div class="admin-panel">
+        <button class="btn-add-project" onclick="addProyecto()">+ Crear Nuevo Proyecto</button>
+        
+        <div id="proyectos-container" class="proyectos-grid-dinamico"></div>
+    </div>
+
+    <div class="excel-integration-container">
+        <div class="upload-box">
+            <label>📊 Respaldar Base de Datos Actual:</label>
+            <button class="btn-excel-export" onclick="exportarExcel()">🟢 Descargar Plantilla Excel</button>
+        </div>
+        <div class="upload-box">
+            <label for="excel-file">📂 Cargar Reporte Desde Excel:</label>
+            <input type="file" id="excel-file" accept=".xlsx, .xls" onchange="importarExcel(this)">
+        </div>
+    </div>
+
+    <div class="action-buttons-container">
+        <button class="btn-update" onclick="actualizarReporte()">PROCESAR DATOS Y GENERAR REPORTES INFERIORES</button>
+        <button class="btn-pdf" onclick="exportarDashboardPDF()">📄 DESCARGAR REPORTE PDF</button>
+    </div>
+
+    <div id="pdf-export-content">
+        
+        <div class="pdf-header-print" id="pdf-header">
+            <h2 style="margin:0; font-size:18px; color: white;">Reporte Consolidado de Estado de Sondas</h2>
+            <p style="margin:4px 0 0 0; font-size:11px; color: white; opacity:0.9;" id="pdf-date-string"></p>
+        </div>
+
+        <h2 style="color: var(--navy); margin-bottom: 12px; font-size: 15px;">2. Cuadro de Resumen Consolidado</h2>
+        <div class="summary-wrapper">
+            <div class="summary-card" style="border-top: 4px solid var(--navy);">
+                <h3>Total Sondas Activas</h3>
+                <div class="summary-value" id="count-total">0</div>
+            </div>
+            <div class="summary-card" style="border-top: 4px solid var(--verde-ok);">
+                <h3>Operación Normal</h3>
+                <div class="summary-value" id="count-verde" style="color: var(--verde-ok);">0</div>
+            </div>
+            <div class="summary-card" style="border-top: 4px solid var(--amarillo-warn);">
+                <h3>En Precaución</h3>
+                <div class="summary-value" id="count-amarillo" style="color: var(--amarillo-warn);">0</div>
+            </div>
+            <div class="summary-card" style="border-top: 4px solid var(--rojo-alert);">
+                <h3>Detenidas / Críticas</h3>
+                <div class="summary-value" id="count-rojo" style="color: var(--rojo-alert);">0</div>
+            </div>
+        </div>
+
+        <h2 style="color: var(--navy); margin-bottom: 12px; font-size: 15px;">3. Cuadro de Estados de Sondas</h2>
+        <div class="report-section-grid">
+            
+            <div class="report-column" style="border-top: 4px solid var(--rojo-alert);">
+                <h3 style="color: var(--rojo-alert); margin-top: 0; font-size: 12px; border-bottom: 2px solid #eee; padding-bottom: 4px;">🔴 Alertas y Desviaciones Operacionales</h3>
+                <div id="alerts-panel"></div>
+            </div>
+
+            <div class="report-column" style="border-top: 4px solid var(--verde-ok);">
+                <h3 style="color: var(--verde-ok); margin-top: 0; font-size: 12px; border-bottom: 2px solid #eee; padding-bottom: 4px;">🟢 Sondas en Operación Normal</h3>
+                <div id="normal-panel"></div>
+            </div>
+
+        </div>
+    </div>
+
+    <footer>Creado por Claudio Avalos V. &copy; 2026</footer>
+</div>
+
+<script>
+    let dataProyectos = [
+        {
+            id: 1,
+            nombreProyecto: 'GAP SUR',
+            sondas: [
+                { idSonda: 101, identificador: 'Sonda 04 MH', estado: 'VERDE', observacion: 'Avanzando según programa diario sin contratiempos.' },
+                { idSonda: 102, identificador: 'Sonda 05 RC', estado: 'AMARILLO', observacion: 'Baja disponibilidad mecánica por problemas de presión en el lodo.' }
+            ]
+        },
+        {
+            id: 2,
+            nombreProyecto: 'DGM',
+            sondas: [
+                { idSonda: 201, identificador: 'Sonda 09 RC', estado: 'ROJO', observacion: 'Detenida por falla crítica en motor principal. Repuesto en tránsito.' }
+            ]
+        }
+    ];
+
+    function addProyecto() {
+        dataProyectos.push({
+            id: Date.now(),
+            nombreProyecto: '',
+            sondas: [{ idSonda: Date.now() + 1, identificador: '', estado: 'VERDE', observacion: '' }]
+        });
+        renderProyectos();
+    }
+
+    function removeProyecto(idProyecto) {
+        dataProyectos = dataProyectos.filter(p => p.id !== idProyecto);
+        renderProyectos();
+        actualizarReporte();
+    }
+
+    function addSonda(idProyecto) {
+        const proyecto = dataProyectos.find(p => p.id === idProyecto);
+        if (proyecto) {
+            proyecto.sondas.push({ idSonda: Date.now(), identificador: '', estado: 'VERDE', observacion: '' });
+            renderProyectos();
+        }
+    }
+
+    function removeSonda(idProyecto, idSonda) {
+        const proyecto = dataProyectos.find(p => p.id === idProyecto);
+        if (proyecto) {
+            proyecto.sondas = proyecto.sondas.filter(s => s.idSonda !== idSonda);
+            renderProyectos();
+            actualizarReporte();
+        }
+    }
+
+    function updateProyectoName(idProyecto, nombre) {
+        const proyecto = dataProyectos.find(p => p.id === idProyecto);
+        if (proyecto) proyecto.nombreProyecto = nombre;
+    }
+
+    function updateSondaData(idProyecto, idSonda, field, val) {
+        const proyecto = dataProyectos.find(p => p.id === idProyecto);
+        if (proyecto) {
+            const sonda = proyecto.sondas.find(s => s.idSonda === idSonda);
+            if (sonda) sonda[field] = val;
+        }
+    }
+
+    function renderProyectos() {
+        const container = document.getElementById('proyectos-container');
+        container.innerHTML = dataProyectos.map(p => `
+            <div class="project-card">
+                <div class="project-header">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <strong style="font-size:11px; color:var(--navy);">PROY.:</strong>
+                        <input type="text" value="${p.nombreProyecto}" placeholder="Nombre Proyecto" oninput="updateProyectoName(${p.id}, this.value)" style="width:140px; font-weight:bold; font-size:11px; padding:4px;">
+                    </div>
+                    <div style="display:flex; gap:5px;">
+                        <button class="btn-add-sonda" onclick="addSonda(${p.id})">+ Sonda</button>
+                        <button class="btn-delete" style="padding: 4px 6px;" onclick="removeProyecto(${p.id})">Eliminar</button>
+                    </div>
+                </div>
+                
+                <div class="sondas-list-wrapper">
+                    ${p.sondas.map(s => `
+                        <div class="sonda-row" style="border-left-color: var(${s.estado === 'VERDE' ? '--verde-ok' : s.estado === 'AMARILLO' ? '--amarillo-warn' : '--rojo-alert'})">
+                            <div class="sonda-header">
+                                <div>
+                                    <span class="traffic-light light-${s.estado}"></span>
+                                    <span style="font-weight:bold; font-size:10px; color:#555;">CONFIGURACIÓN</span>
+                                </div>
+                                <button class="btn-delete" style="padding:2px 5px; font-size:9px;" onclick="removeSonda(${p.id}, ${s.idSonda})">Remover</button>
+                            </div>
+                            
+                            <div class="sonda-grid">
+                                <div class="input-block">
+                                    <label>Identificador</label>
+                                    <input type="text" value="${s.identificador}" placeholder="Ej. Sonda 01" oninput="updateSondaData(${p.id}, ${s.idSonda}, 'identificador', this.value)">
+                                </div>
+                                <div class="input-block">
+                                    <label>Semáforo</label>
+                                    <select style="padding:5px;" onchange="updateSondaData(${p.id}, ${s.idSonda}, 'estado', this.value); renderProyectos(); actualizarReporte();">
+                                        <option value="VERDE" ${s.estado === 'VERDE' ? 'selected' : ''}>🟢 VERDE</option>
+                                        <option value="AMARILLO" ${s.estado === 'AMARILLO' ? 'selected' : ''}>🟡 AMARILLO</option>
+                                        <option value="ROJO" ${s.estado === 'ROJO' ? 'selected' : ''}>🔴 ROJO</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="input-block">
+                                <label>Comentario Técnico</label>
+                                <textarea placeholder="Causas del estado..." oninput="updateSondaData(${p.id}, ${s.idSonda}, 'observacion', this.value)">${s.observacion}</textarea>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function actualizarReporte() {
+        const todasLasSondas = dataProyectos.flatMap(p => p.sondas);
+        
+        const total = todasLasSondas.length;
+        const verde = todasLasSondas.filter(s => s.estado === 'VERDE').length;
+        const amarillo = todasLasSondas.filter(s => s.estado === 'AMARILLO').length;
+        const rojo = todasLasSondas.filter(s => s.estado === 'ROJO').length;
+
+        document.getElementById('count-total').innerText = total;
+        document.getElementById('count-verde').innerText = verde;
+        document.getElementById('count-amarillo').innerText = amarillo;
+        document.getElementById('count-rojo').innerText = rojo;
+
+        const alertsPanel = document.getElementById('alerts-panel');
+        const normalPanel = document.getElementById('normal-panel');
+        
+        alertsPanel.innerHTML = '';
+        normalPanel.innerHTML = '';
+        
+        let tieneAlertas = false;
+        let tieneVerdes = false;
+
+        dataProyectos.forEach(p => {
+            p.sondas.forEach(s => {
+                const projName = p.nombreProyecto.trim() || 'Proyecto sin Nombre';
+                const sondaName = s.identificador.trim() || 'Sonda sin ID';
+                const obsTxt = s.observacion.trim() || 'Sin comentarios técnicos registrados.';
+
+                if (s.estado === 'ROJO' || s.estado === 'AMARILLO') {
+                    tieneAlertas = true;
+                    const cssClass = s.estado === 'AMARILLO' ? 'alert-box warn' : 'alert-box';
+                    const etiqueta = s.estado === 'AMARILLO' ? '🟡 PRECAUCIÓN' : '🔴 DETENIDA';
+
+                    alertsPanel.innerHTML += `
+                        <div class="${cssClass}">
+                            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                                <strong>${projName} — ${sondaName}</strong>
+                                <span style="font-size:9.5px; font-weight:bold;">${etiqueta}</span>
+                            </div>
+                            <p style="margin:3px 0 0 0; color:#444; font-style:italic;">"${obsTxt}"</p>
+                        </div>`;
+                } else if (s.estado === 'VERDE') {
+                    tieneVerdes = true;
+                    normalPanel.innerHTML += `
+                        <div class="alert-box ok">
+                            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                                <strong>${projName} — ${sondaName}</strong>
+                                <span style="font-size:9.5px; font-weight:bold; color:var(--verde-ok);">🟢 OPERANDO</span>
+                            </div>
+                            <p style="margin:3px 0 0 0; color:#444; font-style:italic;">"${obsTxt}"</p>
+                        </div>`;
+                }
+            });
+        });
+
+        if (!tieneAlertas) {
+            alertsPanel.innerHTML = `<div style="background: #e6f4ea; color: #137333; padding: 10px; border-radius: 6px; text-align: center; font-weight: bold; font-size:11px;">
+                ✔️ Sin desviaciones ni alertas críticas en el turno.
+            </div>`;
+        }
+        if (!tieneVerdes) {
+            normalPanel.innerHTML = `<div style="background: #fce8e6; color: #c5221f; padding: 10px; border-radius: 6px; text-align: center; font-weight: bold; font-size:11px;">
+                ⚠️ No hay sondas operando en condiciones normales actualmente.
+            </div>`;
+        }
+    }
+
+    function exportarDashboardPDF() {
+        const fechaPdf = document.getElementById('pdf-date-string');
+        const ahora = new Date();
+        fechaPdf.innerText = `Fecha de Emisión: ${ahora.toLocaleDateString()} a las ${ahora.toLocaleTimeString()} hrs.`;
+        window.print();
+    }
+
+    function exportarExcel() {
+        const filasExcel = [];
+        dataProyectos.forEach(p => {
+            p.sondas.forEach(s => {
+                filasExcel.push({
+                    'PROYECTO': p.nombreProyecto,
+                    'IDENTIFICADOR SONDA': s.identificador,
+                    'ESTADO (VERDE/AMARILLO/ROJO)': s.estado,
+                    'COMENTARIO TECNICO / OBSERVACION': s.observacion
+                });
+            });
+        });
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.json_to_sheet(filasExcel);
+        ws['!cols'] = [{wch: 20}, {wch: 22}, {wch: 30}, {wch: 55}];
+        XLSX.utils.book_append_sheet(wb, ws, "Control_Sondas");
+        const fechaStr = new Date().toISOString().split('T')[0];
+        XLSX.writeFile(wb, `Base_Datos_Sondas_${fechaStr}.xlsx`);
+    }
+
+    function importarExcel(inputElement) {
+        const archivo = inputElement.files[0];
+        if (!archivo) return;
+        const lector = new FileReader();
+        lector.onload = function(e) {
+            const dataBytes = new Uint8Array(e.target.result);
+            const libro = XLSX.read(dataBytes, {type: 'array'});
+            const nombrePestana = libro.SheetNames[0];
+            const hoja = libro.Sheets[nombrePestana];
+            const filasJson = XLSX.utils.sheet_to_json(hoja);
+
+            if(filasJson.length === 0) {
+                alert("El archivo Excel se encuentra vacío.");
+                return;
+            }
+
+            const mapaProyectos = {};
+            let counterProyectos = 1;
+            let counterSondas = 1001;
+
+            filasJson.forEach(fila => {
+                const nombreProj = (fila['PROYECTO'] || 'SIN NOMBRE').toString().trim();
+                const idSondaStr = (fila['IDENTIFICADOR SONDA'] || '').toString().trim();
+                let estadoStr = (fila['ESTADO (VERDE/AMARILLO/ROJO)'] || 'VERDE').toString().toUpperCase().trim();
+                const obsStr = (fila['COMENTARIO TECNICO / OBSERVACION'] || '').toString().trim();
+
+                if (!['VERDE', 'AMARILLO', 'ROJO'].includes(estadoStr)) { estadoStr = 'VERDE'; }
+
+                if (!mapaProyectos[nombreProj]) {
+                    mapaProyectos[nombreProj] = { id: counterProyectos++, nombreProyecto: nombreProj, sondas: [] };
+                }
+                mapaProyectos[nombreProj].sondas.push({ idSonda: counterSondas++, identificador: idSondaStr, estado: estadoStr, observacion: obsStr });
+            });
+
+            dataProyectos = Object.values(mapaProyectos);
+            renderProyectos();
+            actualizarReporte();
+            inputElement.value = '';
+        };
+        lector.readAsArrayBuffer(archivo);
+    }
+
+    renderProyectos();
+    actualizarReporte();
+</script>
+</body>
+</html>
